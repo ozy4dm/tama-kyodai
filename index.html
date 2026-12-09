@@ -18,12 +18,13 @@ LAYOUT: 小さな見出し、4:3の画面、その下に2つの大きなボタ�
 :root[data-theme=light]{color-scheme:light}:root[data-theme=dark]{color-scheme:dark}
 *{box-sizing:border-box;min-width:0}
 html{touch-action:manipulation;-webkit-text-size-adjust:100%}
+html,body{height:100%;overflow:hidden;overscroll-behavior:none}
 body{margin:0;padding:env(safe-area-inset-top) env(safe-area-inset-right) env(safe-area-inset-bottom) env(safe-area-inset-left);-webkit-tap-highlight-color:transparent;background:var(--bg);color:var(--ink);font:16px/1.6 "Mikachan","Hiragino Maru Gothic ProN",system-ui,sans-serif;overflow-x:clip}
 main{max-width:900px;margin:0 auto;padding:clamp(14px,3vw,32px) max(3vw,10px) 40px}
 h1{font-size:clamp(30px,5vw,44px);line-height:1.05;margin:0 0 4px;font-weight:400}
 .sub{margin:0 0 16px;color:var(--muted);font-size:16px}
 .case{background:var(--case);border-radius:22px;padding:clamp(10px,2vw,18px);box-shadow:0 18px 40px -18px #0008,inset 0 1px 0 #ffffff22}
-.screen{position:relative;aspect-ratio:4/3;width:min(100%,calc((100svh - var(--chrome,0px))*4/3));margin:0 auto;border-radius:10px;overflow:hidden;background:#fff;box-shadow:inset 0 0 0 3px #0003}
+.screen{position:relative;aspect-ratio:4/3;margin:0 auto;border-radius:10px;overflow:hidden;background:#fff;box-shadow:inset 0 0 0 3px #0003}
 canvas{position:absolute;inset:0;width:100%;height:100%;display:block;touch-action:none;cursor:pointer;-webkit-user-select:none;user-select:none;-webkit-touch-callout:none}
 button{touch-action:manipulation}
 .pad{display:grid;grid-template-columns:1fr 1fr;gap:12px;margin-top:14px}
@@ -47,20 +48,28 @@ button:focus-visible{outline:3px solid var(--acc);outline-offset:2px}
   kbd{display:none}
 }
 /* 横向きのスマホ：見出しを隠して画面を高さいっぱいに */
-@media (pointer:coarse) and (orientation:landscape) and (max-height:560px){
+@media (orientation:landscape) and (max-height:560px){
+  .pad{display:none}
   main{max-width:none;padding:4px}
-  h1,.sub{display:none}
+  main header.top,.sub{display:none}
   .case{display:flex;gap:6px;width:fit-content;margin:0 auto}
-  .screen{flex:none;width:calc((100svh - 20px)*4/3)}
+  .screen{flex:none}
   .bar{flex-direction:column;margin:0;width:150px}
 }
+header.top{display:flex;align-items:baseline;justify-content:space-between;gap:12px;flex-wrap:wrap;margin-bottom:10px}
+header.top h1{margin:0}
+.gh{color:var(--muted);font-size:15px}
+dialog{max-width:min(560px,92vw);border:0;border-radius:16px;padding:20px 24px;background:var(--bg);color:var(--ink);font:16px/1.6 "Mikachan",sans-serif;box-shadow:0 20px 60px #0008}
+dialog::backdrop{background:#0008}
+dialog h2{margin:0 0 8px;font-weight:400}dialog ul{padding-left:1.2em}dialog li{margin:6px 0}dialog b{font-weight:400;color:var(--red)}
+dialog .close{font:inherit;border:0;border-radius:12px;background:var(--case2);color:#ece6da;min-height:44px;padding:0 20px;cursor:pointer}
 kbd{font:13px ui-monospace,monospace;background:var(--case2);color:#ece6da;padding:1px 6px;border-radius:5px}
 </style>
 </head>
 <body>
 <main>
-<h1>玉兄弟 <small style="font-size:.45em">ver.0.3 ブラウザ版</small></h1>
-<p class="sub">玉を壁にぶち当てるゲー。当たる瞬間はたくさん回転してる方が得点高いヨ！</p>
+<header class="top"><h1>玉兄弟 <small style="font-size:.45em">ver.0.3 ブラウザ版</small></h1><a class="gh" href="https://github.com/ozy4dm/tama-kyodai">GitHub で詳しく見る</a></header>
+<p class="sub" hidden>玉を壁にぶち当てるゲー。当たる瞬間はたくさん回転してる方が得点高いヨ！</p>
 <div class="case">
   <div class="screen"><canvas id="cv" width="640" height="480" aria-label="ゲーム画面"></canvas></div>
   <div class="pad">
@@ -72,16 +81,23 @@ kbd{font:13px ui-monospace,monospace;background:var(--case2);color:#ece6da;paddi
     <button id="bPhys">物理：ゲーム</button>
     <button id="bCls">クラシック：オフ</button>
     <button id="bSnd">音：オフ</button>
+    <button id="bHelp">？ あそびかた</button>
   </div>
 </div>
-<div class="notes">
-  <p><b>あそびかた：</b>タイトルで使いたい玉をクリックしてから「本番いくで！」。のこりじかん（3000フレーム、約50秒）のあいだに右の壁へいっぱいぶつけます。壁が虹色に光っている間にまたぶつけると連続ボーナス。逆回転（時計回り）のまま当てると5倍の特別ボーナスです。天井はゆっくり上下します。</p>
-  <p><b>スマホ：</b>マウスと同じく、画面の左半分をタップすると回転、右半分をタップするとジャンプです。</p>
-  <p><b>物理：</b>「ゲーム」は元の遊び心地のまま、玉の大きさに合わせて回転の効き方を直したもの。「リアル」は床・壁・天井のすべてでスーパーボールの跳ね方（回転が速さに、速さが回転に入れ替わる）を計算します。壁に回転をかけて当てると上下に跳ね返ります。「オリジナル」は2004年版の計算そのままです。</p>
-  <p><b>玉：</b>玉子（半径35・初心者向け）、玉男（半径25・中級者向け）、玉次郎（半径20・よく跳ね返る・上級者向け）。結果のランクは上級の玉ほど上乗せされます。</p>
-  <p>2004年のD言語版のソース（MAIN.D、SCENE0〜5、BALL.D、gamescenebase.d）の数値と処理をそのまま移しています。文字は同梱のみかちゃんフォントです。変えたのは、玉の見た目（顔つき）と、ジャンプ時に玉が瞬間移動しないようにした放物線の起点、それに効果音（元はコメントアウト、初期はオフ）です。「クラシック」をオンにすると、玉が元の6×6ポリゴンの球と黒い目の見た目に戻ります。</p>
-</div>
 </main>
+<dialog id="help">
+  <h2>あそびかた</h2>
+  <p>タイトルで使いたい玉をクリックして「本番いくで！」。のこりじかん（約50秒）のあいだに、右の壁へいっぱいぶつけます。</p>
+  <ul>
+    <li><b>操作</b>：左クリック（X キー）で回転、右クリック（Z キー）でジャンプ。スマホは画面の左半分タップで回転、右半分でジャンプ。</li>
+    <li><b>コツ</b>：玉は左回りにしか回らないので、空中で回して左へ飛ばし、左の壁で跳ね返った勢いで右の壁を狙います。</li>
+    <li><b>れんぞく</b>：壁が光っている間（上のゲージが残っている間）にまた当てるとボーナス。猶予は最低2.5秒、強く当てるほど長くなります。逆回転で当てると5倍の特別ボーナス。</li>
+    <li><b>物理（P）</b>：ゲーム／リアル（壁や天井でも回転が効く本物のスーパーボールの計算）／オリジナル（2004年版そのまま）。</li>
+    <li><b>クラシック（C）</b>：玉を2004年版の見た目に戻します。</li>
+  </ul>
+  <p>くわしい説明や元のソースのことは <a href="https://github.com/ozy4dm/tama-kyodai">GitHub のページ</a> にあります。</p>
+  <form method="dialog"><button class="close">とじる</button></form>
+</dialog>
 <script>
 {
 const cv=document.getElementById('cv'),ctx=cv.getContext('2d');
@@ -276,7 +292,7 @@ const rgb=(r,g,b)=>`rgb(${r},${g},${b})`;
 function numRight(str,right,y,size,color,dx=0){label(str,right+dx,y,size,color,'right');}
 
 /* ===== ゲーム状態（gamescenebase.d） ===== */
-const S={total:0,best:0,strScore:'0',flush:0,cont:0,hits:0};
+const S={total:0,best:0,strScore:'0',flush:0,flushMax:1,cont:0,hits:0};
 function resetScore(){S.total=0;S.best=0;S.strScore='0';S.flush=0;S.cont=0;S.hits=0;}
 const SCORE_MAX=9999999999;
 function scoreCalc(bl){
@@ -287,7 +303,9 @@ function scoreCalc(bl){
   const special=sc<0;
   if(sc<0)sc*=-5; // special bonus!
   sc+=200;
-  S.flush+=sc;
+  // 猶予（壁が光る時間）。flush は1フレームに10ずつ減る
+  // 最低2.5秒（1500）＋点数ぶん（元のゲームは点数ぶんだけ＝200点で約0.3秒だった）
+  S.flush+=1500+sc;S.flushMax=S.flush;
   for(let i=0;i<S.cont;i++){sc=Math.trunc(sc*1.05);if(sc>SCORE_MAX)break;}
   if(sc>S.best)S.best=sc;
   S.total=Math.min(SCORE_MAX,S.total+sc);
@@ -381,8 +399,30 @@ document.getElementById('bPhys').onclick=nextPhys;setPhys(phys);
 document.getElementById('bCls').onclick=()=>setClassic(!classic);setClassic(classic);
 document.getElementById('bTitle').onclick=()=>{if(scene!==TITLE)go(TITLE);};
 const bS=document.getElementById('bSnd');bS.onclick=()=>{sound=!sound;bS.textContent='音：'+(sound?'オン':'オフ');if(sound)tone(()=>{});};
+const help=document.getElementById('help');
+document.getElementById('bHelp').onclick=()=>{try{help.showModal()}catch(err){help.setAttribute('open','')}};
+// ページが勝手にスクロールしないように：スクロール系のキー・ホイール・中クリックを止める
+const SCROLL_KEYS=[' ','ArrowUp','ArrowDown','ArrowLeft','ArrowRight','PageUp','PageDown','Home','End'];
+addEventListener('keydown',e=>{if(!help.open&&SCROLL_KEYS.includes(e.key))e.preventDefault();},{capture:true});
+addEventListener('wheel',e=>{if(!help.open)e.preventDefault();},{passive:false});
+addEventListener('mousedown',e=>{if(e.button===1)e.preventDefault();});
+// マウスで押したボタンにフォーカスを残さない（Space で押し直されないように）
+for(const b of document.querySelectorAll('.case button'))b.addEventListener('click',e=>{if(e.detail>0)b.blur();});
+// ページ全体が画面に収まるよう、ゲーム画面の大きさを決める
+const scr=document.querySelector('.screen'),mainEl=document.querySelector('main');
+function fitPage(){
+  const cs=document.querySelector('.case'),ccs=getComputedStyle(cs),row=ccs.display==='flex';
+  scr.style.width='100px';
+  const other=mainEl.getBoundingClientRect().height-scr.getBoundingClientRect().height;
+  const mcs=getComputedStyle(mainEl),padX=parseFloat(ccs.paddingLeft)+parseFloat(ccs.paddingRight);
+  let maxW=mainEl.clientWidth-parseFloat(mcs.paddingLeft)-parseFloat(mcs.paddingRight)-padX;
+  if(row)maxW-=document.querySelector('.bar').offsetWidth+parseFloat(ccs.columnGap||0);
+  const byH=(row?innerHeight-parseFloat(mcs.paddingTop)*2-parseFloat(ccs.paddingTop)*2:innerHeight-other)*4/3;
+  scr.style.width=Math.max(200,Math.floor(Math.min(maxW,byH-4)))+'px';
+}
+addEventListener('resize',fitPage);document.fonts.ready.then(fitPage);fitPage();
 addEventListener('keydown',e=>{
-  if(e.repeat)return;
+  if(e.repeat||help.open)return;
   if(e.target.tagName==='BUTTON'&&(e.key===' '||e.key==='Enter'))return;
   const k=e.key.toLowerCase();
   if(k===' '){e.preventDefault();space();}
@@ -463,6 +503,15 @@ function ballInRoom(b){
 }
 function drawScores(){
   numRight(String(S.total),180,0,36,rgb(0,0,200));
+  if(S.flush>0){ // コンボの猶予ゲージ
+    // ゲージの長さ＝残り時間（満タン＝5秒の固定目盛り）。どの一撃のあとでも同じ速さで減る
+    const FULL=3000,x=220,y=12,w=220,h=14,r=Math.min(1,S.flush/FULL);
+    label(S.cont>0?'れんぞく '+S.cont+'　×'+(1.05**S.cont).toFixed(2):'光っている間にもう一度！',x,y-2,16,rgb(64,64,128));
+    label((S.flush/600).toFixed(1)+'秒',x+w+8,y+18,16,rgb(64,64,128));
+    ctx.fillStyle='rgba(64,64,128,.15)';ctx.fillRect(x,y+20,w,h);
+    const g=ctx.createLinearGradient(x,0,x+w,0);['#e6e600','#e60000','#e600e6','#0000e6','#00e6e6','#00e600'].forEach((c,i,a)=>g.addColorStop(i/(a.length-1),c));
+    ctx.fillStyle=g;ctx.fillRect(x,y+20,w*r,h);if(S.flush>FULL){ctx.fillStyle='rgba(255,255,255,.55)';ctx.fillRect(x,y+20,w*Math.min(1,(S.flush-FULL)/FULL),h);}ctx.strokeStyle='rgba(64,64,128,.5)';ctx.lineWidth=1;ctx.strokeRect(x,y+20,w,h);
+  }
   if(S.flush>0){ctx.font=`20px ${FONT}`;const base=(10-String(S.total).length)*10+500;
     [...S.strScore].forEach((ch,i)=>label(ch,base+i*10,350+t%(5+i),20,rgb(255,128,0)));}
   for(const p of pops){ctx.globalAlpha=Math.min(1,p.life/20);label(p.t,W/2,150-(90-p.life)*.3,30,rgb(220,60,60),'center');ctx.globalAlpha=1;}
