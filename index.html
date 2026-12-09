@@ -69,6 +69,7 @@ kbd{font:13px ui-monospace,monospace;background:var(--case2);color:#ece6da;paddi
   </div>
   <div class="bar">
     <button id="bTitle">タイトルへ <kbd>Space</kbd></button>
+    <button id="bPhys">物理：ゲーム</button>
     <button id="bCls">クラシック：オフ</button>
     <button id="bSnd">音：オフ</button>
   </div>
@@ -76,6 +77,7 @@ kbd{font:13px ui-monospace,monospace;background:var(--case2);color:#ece6da;paddi
 <div class="notes">
   <p><b>あそびかた：</b>タイトルで使いたい玉をクリックしてから「本番いくで！」。のこりじかん（3000フレーム、約50秒）のあいだに右の壁へいっぱいぶつけます。壁が虹色に光っている間にまたぶつけると連続ボーナス。逆回転（時計回り）のまま当てると5倍の特別ボーナスです。天井はゆっくり上下します。</p>
   <p><b>スマホ：</b>マウスと同じく、画面の左半分をタップすると回転、右半分をタップするとジャンプです。</p>
+  <p><b>物理：</b>「ゲーム」は元の遊び心地のまま、玉の大きさに合わせて回転の効き方を直したもの。「リアル」は床・壁・天井のすべてでスーパーボールの跳ね方（回転が速さに、速さが回転に入れ替わる）を計算します。壁に回転をかけて当てると上下に跳ね返ります。「オリジナル」は2004年版の計算そのままです。</p>
   <p><b>玉：</b>玉子（半径35・初心者向け）、玉男（半径25・中級者向け）、玉次郎（半径20・よく跳ね返る・上級者向け）。結果のランクは上級の玉ほど上乗せされます。</p>
   <p>2004年のD言語版のソース（MAIN.D、SCENE0〜5、BALL.D、gamescenebase.d）の数値と処理をそのまま移しています。文字は同梱のみかちゃんフォントです。変えたのは、玉の見た目（顔つき）と、ジャンプ時に玉が瞬間移動しないようにした放物線の起点、それに効果音（元はコメントアウト、初期はオフ）です。「クラシック」をオンにすると、玉が元の6×6ポリゴンの球と黒い目の見た目に戻ります。</p>
 </div>
@@ -100,14 +102,20 @@ const FLUSH=['#e6e600','#e6e6e6','#00e6e6'];
 const RAINBOW=['rgba(230,230,230,.5)','rgba(230,230,0,.5)','rgba(0,0,230,.5)','rgba(230,0,0,.5)','rgba(0,230,0,.5)','rgba(230,0,230,.5)','rgba(0,230,230,.5)'];
 
 /* ===== Ball（BALL.D） ===== */
+/* 物理モード：orig＝元のまま / game＝nu を実際の半径で計算 / real＝Garwin のスーパーボール模型 */
+const PHYS=['game','real','orig'],PHYS_NAME={game:'ゲーム',real:'リアル',orig:'オリジナル'};
+const REAL={et:0.85,en:0.92,alpha:0.4,rot:0.5}; // et：接地点の接線方向の反発（1で理想スーパーボール） en：法線方向の反発 alpha：I/(mR^2)
+let phys='game';try{const v=localStorage.getItem('tama-phys');if(PHYS.includes(v))phys=v;}catch(e){}
 class Ball{
   init(){
     this.vx0=2;this.vy0=9;this.w0=0.5;this.mu=0.25;this.radius=35;
     this.nu=2.5*this.mu/this.radius*2;this.kx=0.90;this.ky=0.95;
     this.x=0;this.x0=-50;this.y=0;this.G=0.2;this.xmax=300;this.ymax=300;this.w0max=1.5;
-    this.hit=false;this.dt=0;this.yb=0;this.vs=9;this.sq=0;
+    this.hit=false;this.dt=0;this.yb=0;this.vs=9;this.sq=0;this.scoreW=0;this.mode=phys;
   }
-  calc(){
+  setRadius(r){this.radius=r;if(this.mode!=='orig')this.nu=2.5*this.mu/r*2;} // ゲーム/リアル：半径を変えたら nu も計算し直す
+  calc(){return this.mode==='real'?this.calcReal():this.calcOrig();}
+  calcOrig(){
     this.x=this.x0+this.vx0;
     // 元: y = vy0*(t-t0) - 0.5*G*(t-t0)^2 。ジャンプで瞬間移動しないよう、起点(yb,vs)を持たせた同じ放物線
     this.dt++;
@@ -123,7 +131,7 @@ class Ball{
     }
     if(this.y>this.ymax){this.y=this.ymax;this.vy0*=0.5;this.yb=this.ymax;this.vs=0;this.dt=0;}
     this.x0=this.x;
-    let wall=0;
+    let wall=0;this.scoreW=this.w0;
     if(this.x>this.xmax||this.x<-this.xmax){
       this.vx0=-this.vx0*this.kx;
       if(this.x>this.xmax){this.x=this.x0=this.xmax;this.hit=true;wall=2;}else{this.x=this.x0=-this.xmax;wall=1;}
@@ -131,8 +139,45 @@ class Ball{
     this.sq*=.8;
     return{b,wall};
   }
+  // 接触点での力積（Garwin 模型）。s：接触点の位置で決まる回転の向き(+1/-1)、vt：接線方向の速度
+  // 接触点の接線速度 u = vt + s*R*w が、-et 倍で跳ね返る。速度と回転への配分は球の慣性モーメントで決まる
+  kick(vt,s){
+    const R=this.radius,a=REAL.alpha,u=vt+s*R*this.w0,k=1+REAL.et;
+    this.w0-=s*k/(1+a)*u/R;
+    return vt-k*a/(1+a)*u;
+  }
+  calcReal(){
+    this.x=this.x0+this.vx0;
+    this.dt++;
+    this.y=this.yb+this.vs*this.dt-0.5*this.G*this.dt*this.dt;
+    let b=0,vy=this.vs-this.G*this.dt;
+    if(this.y<0){ // 床：接線は x、回転の向き +1
+      b=Math.abs(vy);this.y=0;
+      this.vx0=this.kick(this.vx0,1);
+      vy=-vy*REAL.en;this.vy0=vy;this.yb=0;this.vs=vy;this.dt=0;this.sq=Math.min(1,b/9);
+    }
+    if(this.y>this.ymax&&vy>0){ // 天井：接線は x、回転の向き -1
+      this.y=this.ymax;this.vx0=this.kick(this.vx0,-1);
+      vy=-vy*REAL.en;this.yb=this.ymax;this.vs=vy;this.dt=0;
+    }
+    this.x0=this.x;
+    let wall=0;this.scoreW=this.w0;
+    if(this.x>this.xmax||this.x<-this.xmax){ // 壁：接線は y。右の壁は +1、左の壁は -1
+      const right=this.x>this.xmax;
+      vy=this.kick(vy,right?1:-1);
+      this.vx0=-this.vx0*REAL.en;
+      this.x=this.x0=right?this.xmax:-this.xmax;
+      this.yb=this.y;this.vs=vy;this.dt=0;
+      if(right){this.hit=true;wall=2;}else wall=1;
+    }
+    this.sq*=.8;
+    return{b,wall};
+  }
   Jump(){this.vy0+=3;const v=this.vs-this.G*this.dt;this.yb=this.y;this.vs=v+3;this.dt=0;}
-  Rot(d=0.5){if((this.w0=this.w0+d)>this.w0max)this.w0=this.w0max;}
+  // リアル：本物の球は回転がそのまま速さになりやすいので、回転を加える量と上限を半分にしている
+  Rot(d=0.5){const m=this.mode==='real'?REAL.rot:1,mx=this.w0max*m;if((this.w0=this.w0+d*m)>mx)this.w0=mx;}
+  // 見た目の回転（度/フレーム）。元は radius*w0 度、ゲーム/リアルは w0 ラジアンを度に直したもの
+  spinDeg(){return this.mode==='orig'?this.radius*this.w0:this.w0*180/Math.PI;}
 }
 
 /* ===== 3D（gluLookAt + gluPerspective 相当） ===== */
@@ -238,7 +283,7 @@ function scoreCalc(bl){
   if(!bl.hit)return;
   S.hits++;
   if(S.flush>0){S.flush=0;S.cont++;}else S.cont=0;
-  let sc=Math.trunc(bl.vx0*bl.w0*-100);
+  let sc=Math.trunc(bl.vx0*bl.scoreW*-100);
   const special=sc<0;
   if(sc<0)sc*=-5; // special bonus!
   sc+=200;
@@ -267,7 +312,7 @@ let expTime=0;                          // SCENE5
 const CHPT=[[0,450],[450,850],[850,1250],[1250,2000],[2000,3000],[3000,4000]];
 const chapter=n=>expTime>CHPT[n][0]&&expTime<CHPT[n][1];
 
-function applyChar(b,i){const c=CH[i];b.radius=c.r;b.kx=c.kx;b.ch=c;}
+function applyChar(b,i){const c=CH[i];b.setRadius(c.r);b.kx=c.kx;b.ch=c;}
 function go(s){
   scene=s;
   if(s===TITLE){viewMode=0;}
@@ -277,7 +322,7 @@ function go(s){
   if(s===GAME_MODE){angle=0;nowTime=0;limitTime=3000;afterglow=0;bl.init();resetScore();applyChar(bl,sel<0?0:sel);gameLevel=Math.max(0,sel);viewMode=0;}
   if(s===ENDING){enNow=0;enLimit=100;enMsg=1;drawRank=false;rank=gameLevel;
     for(const th of[10000,25000,40000,80000,100000,150000,250000])if(S.total>th)rank++;if(rank>7)rank=7;charin();}
-  if(s===EXPLANE){resetScore();expTime=0;angle=0;bl.init();bl.ky=1.0;bl.ch=CH[TAMAKO];viewMode=0;}
+  if(s===EXPLANE){resetScore();expTime=0;angle=0;bl.init();bl.mode='orig';bl.ky=1.0;bl.ch=CH[TAMAKO];viewMode=0;}
   pops=[];
 }
 
@@ -311,6 +356,7 @@ cv.addEventListener('pointerdown',e=>{
     const[x,y]=toLocal(e);
     for(const b of BTN){if(b.id===READY_GO&&sel<0)continue;if(btnHit(b,x,y)){go(b.id);return;}}
     if(x>500&&y>440){setClassic(!classic);return;}
+    if(x<150&&y>440){nextPhys();return;}
     // 玉のピッキング
     let best=-1,bz=1e9;
     titleBalls.forEach((b,i)=>{const p=titleBallPos(i);if(Math.hypot(x-p[0],y-p[1])<=p[3]&&p[2]<bz){bz=p[2];best=i;}});
@@ -329,6 +375,9 @@ cv.addEventListener('pointerdown',e=>{
 });
 document.getElementById('bRot').onclick=rot;
 document.getElementById('bJmp').onclick=jump;
+function setPhys(v){phys=v;try{localStorage.setItem('tama-phys',v)}catch(e){}document.getElementById('bPhys').textContent='物理：'+PHYS_NAME[v];if(scene===TITLE||scene===READY_GO)bl.mode=v;}
+function nextPhys(){setPhys(PHYS[(PHYS.indexOf(phys)+1)%PHYS.length]);}
+document.getElementById('bPhys').onclick=nextPhys;setPhys(phys);
 document.getElementById('bCls').onclick=()=>setClassic(!classic);setClassic(classic);
 document.getElementById('bTitle').onclick=()=>{if(scene!==TITLE)go(TITLE);};
 const bS=document.getElementById('bSnd');bS.onclick=()=>{sound=!sound;bS.textContent='音：'+(sound?'オン':'オフ');if(sound)tone(()=>{});};
@@ -339,6 +388,7 @@ addEventListener('keydown',e=>{
   if(k===' '){e.preventDefault();space();}
   else if(k==='escape')go(TITLE);
   else if(k==='c')setClassic(!classic);
+  else if(k==='p')nextPhys();
   else if(k==='z')jump();       // readme：z キーがマウスの右ボタンと同じ
   else if(k==='x')rot();
   else if(k==='a'&&scene===EXPLANE)expTime+=200;
@@ -354,7 +404,7 @@ function step(){
     if(bl.x===-bl.xmax)tmToggle=tmToggle===1?0:1;
     if(bl.vy0<0.1)tmToggle=2;
     if(S.flush>0)tmToggle=4;
-    angle=(angle+bl.radius*bl.w0)%360;
+    angle=(angle+bl.spinDeg())%360;
     physics();scoreCalc(bl);
   }else if(scene===READY_GO){
     if(++rgNow>rgLimit){rgMsg++;rgNow=0;rgLimit=30;if(rgMsg<=1)poyon(3,1.5);}
@@ -365,13 +415,13 @@ function step(){
     else{
       bl.ymax=250+Math.cos(Math.floor(nowTime/20)%360/(Math.PI*2))*50;
       physics();scoreCalc(bl);
-      angle=(angle+bl.radius*bl.w0)%360;
+      angle=(angle+bl.spinDeg())%360;
     }
   }else if(scene===ENDING){
     if(++enNow>enLimit){++enMsg;if(enMsg>4){enMsg=4;if(!drawRank)charin(true);drawRank=true;}else charin();enNow=0;enLimit=100;}
   }else if(scene===EXPLANE){
     expTime++;
-    angle=(angle+bl.radius*bl.w0)%360;
+    angle=(angle+bl.spinDeg())%360;
     physics();
     if(chapter(0)){viewMode=0;bl.Rot(0.1);}
     if(chapter(1)){viewMode=1;bl.Rot(0.1);}
@@ -436,6 +486,7 @@ function drawTitle(){
   }
   label('Programmed by Ozy in 2004',W/2-88,450,14,rgb(64,64,128));
   label((classic?'■':'□')+' クラシック（C）',630,452,15,classic?rgb(0,0,160):rgb(120,120,150),'right');
+  label('物理：'+PHYS_NAME[phys]+'（P）',10,452,15,rgb(0,0,160));
   if(sel>=0){ctx.fillStyle='rgb(0,254,254)';ctx.fillRect(380,150,220,150);
     CH[sel].prof.forEach((s,k)=>label(s,420,185+k*32,16,rgb(32,32,128)));}
 }
@@ -466,7 +517,7 @@ function draw(){
     if(enMsg>1)numRight(String(S.best),580,100,40,rgb(64,64,0));
     if(enMsg>2)numRight(String(S.hits),580,150,40,rgb(64,64,0));
     for(let i=0;i<enMsg;i++)label(msgs[i],50,ys[i],40,rgb(64,64,0));
-    if(drawRank){label(RANK[rank],150,300,40,rgb(200,40,40));label(touchMode?'タップでタイトル画面':'Spaceキーでタイトル画面',200,420,24,rgb(64,64,128));
+    if(drawRank){label(RANK[rank],150,300,40,rgb(200,40,40));label('（'+PHYS_NAME[bl.mode]+'モード）',150,350,18,rgb(64,64,128));label(touchMode?'タップでタイトル画面':'Spaceキーでタイトル画面',200,420,24,rgb(64,64,128));
       const c=CH[gameLevel];if(!classic)drawTama(c,560,330,34,{ang:Math.sin(t*.08)*.3,sq:0,flush:rank>=6,dizzy:false,happy:true,t});}
     return;
   }
