@@ -1,0 +1,434 @@
+<!DOCTYPE html>
+<html lang="ja">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>玉兄弟</title>
+<meta name="claude:search" content="玉兄弟は、スーパーボールを回転させたり弾ませたりして右の壁に何度もぶつけ、制限時間内の得点とランクを競うブラウザゲームです。玉子・玉男・玉次郎の3きょうだいから1つを選び、左クリックで左回りに回転、右クリックでジャンプさせます。白い部屋を斜め上から見下ろす視点で、顔のついた丸いボール、またはクラシックモードでは元のローポリ球がぽよんぽよん弾む、2004年の自作ゲームの移植版です。">
+<style>
+/*
+VOICE: 2004年の自作ゲームをそのまま遊べる、やさしい筐体。
+IDEA: 640x480 のゲーム画面を収めたゲーム機の筐体。画面の中は元のゲームと同じ白い世界。
+PICTURE: 斜め上から見た白い部屋で弾む、顔つきのスーパーボール3きょうだい。
+COLOUR and TYPE: 藍の筐体、白い画面、青い床、虹色に光る右の壁。文字は元のゲームと同じみかちゃんフォント。
+LAYOUT: 小さな見出し、4:3の画面、その下に2つの大きなボタン、操作とメモ。
+*/
+@font-face{font-family:"Mikachan";src:url(fonts/mikachan-subset.woff2) format("woff2");font-display:block}
+:root{color-scheme:light dark;--bg:light-dark(#e9e3d6,#10151f);--ink:light-dark(#1d2230,#ece6da);--case:light-dark(#22304a,#1b2436);--case2:light-dark(#2d3d5c,#243049);--acc:#f2b632;--red:#e5604f;--muted:light-dark(#5b6274,#9aa3b5)}
+:root[data-theme=light]{color-scheme:light}:root[data-theme=dark]{color-scheme:dark}
+*{box-sizing:border-box;min-width:0}
+body{margin:0;background:var(--bg);color:var(--ink);font:16px/1.6 "Mikachan","Hiragino Maru Gothic ProN",system-ui,sans-serif;overflow-x:clip}
+main{max-width:900px;margin:0 auto;padding:clamp(14px,3vw,32px) max(3vw,10px) 40px}
+h1{font-size:clamp(30px,5vw,44px);line-height:1.05;margin:0 0 4px;font-weight:400}
+.sub{margin:0 0 16px;color:var(--muted);font-size:16px}
+.case{background:var(--case);border-radius:22px;padding:clamp(10px,2vw,18px);box-shadow:0 18px 40px -18px #0008,inset 0 1px 0 #ffffff22}
+.screen{position:relative;aspect-ratio:4/3;border-radius:10px;overflow:hidden;background:#fff;box-shadow:inset 0 0 0 3px #0003}
+canvas{position:absolute;inset:0;width:100%;height:100%;display:block;touch-action:none;cursor:pointer}
+.pad{display:grid;grid-template-columns:1fr 1fr;gap:12px;margin-top:14px}
+.pad button,.bar button{font:inherit;border:0;border-radius:14px;cursor:pointer;color:#1d2230;min-height:56px;font-size:20px;transition:transform .06s}
+.pad button:active,.bar button:active{transform:translateY(2px)}
+.pad .rot{background:var(--red);color:#fff;box-shadow:0 4px 0 #9c3a2e}
+.pad .jmp{background:var(--acc);box-shadow:0 4px 0 #a97a12}
+.pad small{display:block;font-size:14px;opacity:.85}
+.bar{display:flex;flex-wrap:wrap;gap:8px;margin-top:12px}
+.bar button{background:var(--case2);color:#ece6da;min-height:44px;font-size:16px;padding:0 16px}
+button:focus-visible{outline:3px solid var(--acc);outline-offset:2px}
+.notes{margin-top:22px;font-size:16px;color:var(--muted);max-width:68ch}
+.notes b{color:var(--ink);font-weight:400}
+kbd{font:13px ui-monospace,monospace;background:var(--case2);color:#ece6da;padding:1px 6px;border-radius:5px}
+</style>
+</head>
+<body>
+<main>
+<h1>玉兄弟 <small style="font-size:.45em">ver.0.3 ブラウザ版</small></h1>
+<p class="sub">玉を壁にぶち当てるゲー。当たる瞬間はたくさん回転してる方が得点高いヨ！</p>
+<div class="case">
+  <div class="screen"><canvas id="cv" width="640" height="480" aria-label="ゲーム画面"></canvas></div>
+  <div class="pad">
+    <button class="rot" id="bRot">くるっ<small>回転（左クリック / X）</small></button>
+    <button class="jmp" id="bJmp">ぴょん<small>ジャンプ（右クリック / Z）</small></button>
+  </div>
+  <div class="bar">
+    <button id="bTitle">タイトルへ <kbd>Space</kbd></button>
+    <button id="bCls">クラシック：オフ</button>
+    <button id="bSnd">音：オフ</button>
+  </div>
+</div>
+<div class="notes">
+  <p><b>あそびかた：</b>タイトルで使いたい玉をクリックしてから「本番いくで！」。のこりじかん（3000フレーム、約50秒）のあいだに右の壁へいっぱいぶつけます。壁が虹色に光っている間にまたぶつけると連続ボーナス。逆回転（時計回り）のまま当てると5倍の特別ボーナスです。天井はゆっくり上下します。</p>
+  <p><b>玉：</b>玉子（半径35・初心者向け）、玉男（半径25・中級者向け）、玉次郎（半径20・よく跳ね返る・上級者向け）。結果のランクは上級の玉ほど上乗せされます。</p>
+  <p>2004年のD言語版のソース（MAIN.D、SCENE0〜5、BALL.D、gamescenebase.d）の数値と処理をそのまま移しています。文字は同梱のみかちゃんフォントです。変えたのは、玉の見た目（顔つき）と、ジャンプ時に玉が瞬間移動しないようにした放物線の起点、それに効果音（元はコメントアウト、初期はオフ）です。「クラシック」をオンにすると、玉が元の6×6ポリゴンの球と黒い目の見た目に戻ります。</p>
+</div>
+</main>
+<script>
+{
+const cv=document.getElementById('cv'),ctx=cv.getContext('2d');
+const W=640,H=480,FONT='"Mikachan","Hiragino Maru Gothic ProN",sans-serif';
+function fit(){const r=cv.getBoundingClientRect(),d=Math.min(window.devicePixelRatio||1,2);cv.width=Math.round(r.width*d);cv.height=Math.round(r.height*d);}
+const ro=new ResizeObserver(fit);ro.observe(cv);
+
+/* ===== 定数（scenebase.d） ===== */
+const TITLE=0,PRACTICE_MODE=1,READY_GO=2,GAME_MODE=3,ENDING=4,EXPLANE=5;
+const TAMAKO=0,TAMAO=1,TAMAJIRO=2;
+/* 玉の設定（SCENE0.D）。nu は init() 時の半径35で計算されたまま */
+const CH=[
+ {id:'tamako',name:'玉子',r:35,kx:.90,col:'#e66666',dark:'#a83a48',light:'#ffc9c9',prof:['名前　玉子','ふわふわぽよよん','初心者向け'],m:{a:[.9,.4,.4],d:[.9,.4,.4],s:[1,.5,.5]}},
+ {id:'tamao',name:'玉男',r:25,kx:.90,col:'#7380f0',dark:'#3b45b5',light:'#d2d7ff',prof:['名前　玉男','長男はつらいヨ','中級者向け'],m:{a:[.3,.3,1],d:[.5,.5,.9],s:[.5,.5,1]}},
+ {id:'tamajiro',name:'玉次郎',r:20,kx:.92,col:'#d9481c',dark:'#8a2300',light:'#ffb48c',prof:['名前　玉次郎','燃える赤玉','上級者向け'],m:{a:[.5,0,0],d:[.7,.2,0],s:[.7,.2,0]}}
+];
+const FLUSH=['#e6e600','#e6e6e6','#00e6e6'];
+const RAINBOW=['rgba(230,230,230,.5)','rgba(230,230,0,.5)','rgba(0,0,230,.5)','rgba(230,0,0,.5)','rgba(0,230,0,.5)','rgba(230,0,230,.5)','rgba(0,230,230,.5)'];
+
+/* ===== Ball（BALL.D） ===== */
+class Ball{
+  init(){
+    this.vx0=2;this.vy0=9;this.w0=0.5;this.mu=0.25;this.radius=35;
+    this.nu=2.5*this.mu/this.radius*2;this.kx=0.90;this.ky=0.95;
+    this.x=0;this.x0=-50;this.y=0;this.G=0.2;this.xmax=300;this.ymax=300;this.w0max=1.5;
+    this.hit=false;this.dt=0;this.yb=0;this.vs=9;this.sq=0;
+  }
+  calc(){
+    this.x=this.x0+this.vx0;
+    // 元: y = vy0*(t-t0) - 0.5*G*(t-t0)^2 。ジャンプで瞬間移動しないよう、起点(yb,vs)を持たせた同じ放物線
+    this.dt++;
+    this.y=this.yb+this.vs*this.dt-0.5*this.G*this.dt*this.dt;
+    let b=0;
+    if(this.y<0){
+      b=Math.abs(this.vs-this.G*this.dt);
+      this.y=0;
+      const vn=this.vx0-this.mu*(this.vx0+this.radius*this.w0);
+      const wn=this.w0-this.nu*(this.vx0+this.radius*this.w0);
+      this.vx0=vn*this.kx;this.w0=wn;this.vy0*=this.ky;
+      this.yb=0;this.vs=this.vy0;this.dt=0;this.sq=Math.min(1,b/9);
+    }
+    if(this.y>this.ymax){this.y=this.ymax;this.vy0*=0.5;this.yb=this.ymax;this.vs=0;this.dt=0;}
+    this.x0=this.x;
+    let wall=0;
+    if(this.x>this.xmax||this.x<-this.xmax){
+      this.vx0=-this.vx0*this.kx;
+      if(this.x>this.xmax){this.x=this.x0=this.xmax;this.hit=true;wall=2;}else{this.x=this.x0=-this.xmax;wall=1;}
+    }
+    this.sq*=.8;
+    return{b,wall};
+  }
+  Jump(){this.vy0+=3;const v=this.vs-this.G*this.dt;this.yb=this.y;this.vs=v+3;this.dt=0;}
+  Rot(d=0.5){if((this.w0=this.w0+d)>this.w0max)this.w0=this.w0max;}
+}
+
+/* ===== 3D（gluLookAt + gluPerspective 相当） ===== */
+const sub=(a,b)=>[a[0]-b[0],a[1]-b[1],a[2]-b[2]],dot=(a,b)=>a[0]*b[0]+a[1]*b[1]+a[2]*b[2];
+const cross=(a,b)=>[a[1]*b[2]-a[2]*b[1],a[2]*b[0]-a[0]*b[2],a[0]*b[1]-a[1]*b[0]],nrm=a=>{const l=Math.hypot(...a);return a.map(v=>v/l)};
+function camera(E,fov){const f=nrm(sub([0,0,0],E)),s=nrm(cross(f,[0,1,0])),u=cross(s,f);return{E,f,s,u,F:(H/2)/Math.tan(fov*Math.PI/360)};}
+function proj(c,p){const d=sub(p,c.E),z=dot(d,c.f);return[W/2+dot(d,c.s)/z*c.F,H/2-dot(d,c.u)/z*c.F,z];}
+const VIEW=[camera([-500,500,800],45),camera([0,500,1000],45),camera([-1000,500,0],45)];
+const TCAM=camera([500,0,0],30);
+function quad(c,pts,fill,stroke){ctx.beginPath();pts.forEach((p,i)=>{const q=proj(c,p);i?ctx.lineTo(q[0],q[1]):ctx.moveTo(q[0],q[1]);});ctx.closePath();if(fill){ctx.fillStyle=fill;ctx.fill();}if(stroke){ctx.strokeStyle=stroke;ctx.lineWidth=1;ctx.stroke();}}
+
+/* ===== かわいい玉 ===== */
+function drawTama(c,sx,sy,R,o){
+  const body=o.flush?FLUSH[(o.t>>2)%3]:c.col;
+  ctx.save();ctx.translate(sx,sy+R*o.sq*.15);const k=1+o.sq*.22;ctx.scale(k,1/k);
+  // マット：ハイライト無し、ゆるい陰影だけ
+  ctx.beginPath();ctx.arc(0,0,R,0,7);ctx.fillStyle=body;ctx.fill();
+  const g=ctx.createRadialGradient(-R*.3,-R*.35,R*.2,0,0,R*1.05);
+  g.addColorStop(0,'rgba(255,255,255,.10)');g.addColorStop(.6,'rgba(255,255,255,0)');g.addColorStop(1,'rgba(40,20,30,.22)');
+  ctx.fillStyle=g;ctx.fill();ctx.lineWidth=Math.max(1,R*.05);ctx.strokeStyle='rgba(50,20,30,.35)';ctx.stroke();
+  ctx.save();ctx.rotate(-o.ang);ctx.beginPath();ctx.arc(0,0,R,0,7);ctx.clip();
+  ctx.fillStyle='rgba(255,110,150,.6)';for(const s of[-1,1]){ctx.beginPath();ctx.ellipse(s*R*.52,R*.2,R*.16,R*.1,0,0,7);ctx.fill();}
+  const ex=R*.3,ey=-R*.05,er=R*.16;ctx.lineCap='round';
+  for(const s of[-1,1]){const x=s*ex;ctx.strokeStyle=ctx.fillStyle='#2a1b22';ctx.lineWidth=Math.max(1.2,R*.07);
+    if(o.happy){ctx.beginPath();ctx.arc(x,ey+er*.4,er*.85,Math.PI*1.1,Math.PI*1.9);ctx.stroke();}
+    else if(o.dizzy){ctx.beginPath();for(let a=0;a<12;a++){const rr=er*a/12,aa=a*.9+o.t*.3;ctx.lineTo(x+Math.cos(aa)*rr,ey+Math.sin(aa)*rr);}ctx.stroke();}
+    else{ctx.beginPath();ctx.ellipse(x,ey,er*.8,er*1.1,0,0,7);ctx.fill();ctx.fillStyle='rgba(255,255,255,.85)';ctx.beginPath();ctx.arc(x-er*.22,ey-er*.4,er*.24,0,7);ctx.fill();
+      if(c.id==='tamako'){ctx.lineWidth=Math.max(1,R*.035);ctx.beginPath();ctx.moveTo(x+s*er*.6,ey-er*.8);ctx.lineTo(x+s*er*1.1,ey-er*1.2);ctx.stroke();}}}
+  ctx.strokeStyle='#2a1b22';ctx.lineWidth=Math.max(1,R*.055);
+  ctx.lineCap='round';ctx.beginPath();ctx.moveTo(-R*.09,R*.24);ctx.lineTo(R*.09,R*.24);ctx.stroke(); // 口：短い「ー」
+  if(c.id==='tamajiro'){ctx.fillStyle='#2b3a67';ctx.fillRect(-R,-R*.52,R*2,R*.18);}
+  ctx.restore();
+  ctx.save();ctx.rotate(-o.ang);
+  if(c.id==='tamao'){ctx.strokeStyle=c.dark;ctx.lineWidth=Math.max(1.5,R*.08);ctx.lineCap='round';ctx.beginPath();ctx.moveTo(0,-R*.95);ctx.bezierCurveTo(R*.05,-R*1.35,R*.45,-R*1.35,R*.3,-R*1.12);ctx.stroke();
+    ctx.fillStyle='rgba(140,200,255,.9)';ctx.beginPath();ctx.moveTo(-R*.78,-R*.62);ctx.quadraticCurveTo(-R*.62,-R*.32,-R*.75,-R*.25);ctx.quadraticCurveTo(-R*.92,-R*.32,-R*.78,-R*.62);ctx.fill();}
+  if(c.id==='tamajiro'){ctx.fillStyle='#2b3a67';ctx.beginPath();ctx.moveTo(R*.95,-R*.44);ctx.lineTo(R*1.32,-R*.62);ctx.lineTo(R*1.26,-R*.3);ctx.closePath();ctx.fill();ctx.beginPath();ctx.moveTo(R*.95,-R*.4);ctx.lineTo(R*1.36,-R*.24);ctx.lineTo(R*1.18,-R*.08);ctx.closePath();ctx.fill();}
+  if(c.id==='tamako'){ctx.translate(R*.55,-R*.78);ctx.rotate(.5);ctx.fillStyle='#ffd23f';ctx.strokeStyle='#c99a12';ctx.lineWidth=1;
+    for(const s of[-1,1]){ctx.beginPath();ctx.moveTo(0,0);ctx.quadraticCurveTo(s*R*.45,-R*.35,s*R*.45,0);ctx.quadraticCurveTo(s*R*.45,R*.32,0,0);ctx.fill();ctx.stroke();}
+    ctx.beginPath();ctx.arc(0,0,R*.09,0,7);ctx.fill();ctx.stroke();}
+  ctx.restore();
+  ctx.restore();
+}
+
+/* ===== クラシック：glutSolidSphere(radius,6,6) と目（BALL.D）を GL の光源で再現 ===== */
+const FLUSH_M=[{a:[.6,.6,0],d:[.9,.9,0],s:[1,1,1]},{a:[.6,.6,.6],d:[.9,.9,.9],s:[1,1,1]},{a:[0,.6,.6],d:[0,.9,.9],s:[1,1,1]}];
+const SPH=[];for(let i=0;i<=6;i++){const ph=Math.PI*i/6,row=[];for(let j=0;j<=6;j++){const th=2*Math.PI*j/6;row.push([Math.sin(ph)*Math.cos(th),Math.sin(ph)*Math.sin(th),Math.cos(ph)]);}SPH.push(row);}
+const LDIR=nrm([5,5,2]);
+const mz=d=>{const a=d*Math.PI/180,c=Math.cos(a),s=Math.sin(a);return v=>[v[0]*c-v[1]*s,v[0]*s+v[1]*c,v[2]]};
+const my=d=>{const a=d*Math.PI/180,c=Math.cos(a),s=Math.sin(a);return v=>[v[0]*c+v[2]*s,v[1],-v[0]*s+v[2]*c]};
+const mx=d=>{const a=d*Math.PI/180,c=Math.cos(a),s=Math.sin(a);return v=>[v[0],v[1]*c-v[2]*s,v[1]*s+v[2]*c]};
+function glShade(c,n,m){ // n: world normal
+  const e=[dot(n,c.s),dot(n,c.u),-dot(n,c.f)],d=Math.max(0,dot(e,LDIR));
+  const h=nrm([LDIR[0],LDIR[1],LDIR[2]+1]),sp=d>0?Math.pow(Math.max(0,dot(e,h)),8):0;
+  return`rgb(${[0,1,2].map(k=>Math.round(Math.min(1,m.a[k]*(.9+.2)*.62+m.d[k]*.8*d*.7+m.s[k]*.2*sp)*255)).join(',')})`;
+}
+function drawClassic(cam,P,r,rot,m){
+  const faces=[];
+  for(let i=0;i<6;i++)for(let j=0;j<6;j++){
+    const q=[SPH[i][j],SPH[i+1][j],SPH[i+1][j+1],SPH[i][j+1]].map(rot);
+    let n=[0,1,2].map(k=>(q[0][k]+q[1][k]+q[2][k]+q[3][k])/4);n=nrm(n);
+    const wc=[P[0]+n[0]*r,P[1]+n[1]*r,P[2]+n[2]*r];
+    if(dot(n,sub(cam.E,wc))<=0)continue;
+    const pts=q.map(v=>proj(cam,[P[0]+v[0]*r,P[1]+v[1]*r,P[2]+v[2]*r]));
+    faces.push({pts,z:dot(sub(wc,cam.E),cam.f),col:glShade(cam,n,m)});
+  }
+  faces.sort((a,b)=>b.z-a.z);
+  for(const f of faces){ctx.beginPath();f.pts.forEach((p,k)=>k?ctx.lineTo(p[0],p[1]):ctx.moveTo(p[0],p[1]));ctx.closePath();ctx.fillStyle=f.col;ctx.fill();ctx.strokeStyle=f.col;ctx.lineWidth=.6;ctx.stroke();}
+  for(const e of[20,-20]){ // glRotatef(30,z) glRotatef(±20,y) glTranslatef(radius-3)
+    const v=rot(mz(30)(my(e)([1,0,0])));const w=[P[0]+v[0]*(r-3),P[1]+v[1]*(r-3),P[2]+v[2]*(r-3)];
+    if(dot(v,sub(cam.E,w))<=0)continue;
+    const p=proj(cam,w);ctx.fillStyle='#000';ctx.beginPath();ctx.arc(p[0],p[1],Math.max(1.2,2.5/p[2]*cam.F),0,7);ctx.fill();
+  }
+}
+let classic=false;try{classic=localStorage.getItem('tama-classic')==='1'}catch(e){}
+function setClassic(v){classic=v;try{localStorage.setItem('tama-classic',v?'1':'0')}catch(e){}const b=document.getElementById('bCls');if(b)b.textContent='クラシック：'+(v?'オン':'オフ');}
+
+/* ===== 音（元は poyon.wav の再生がコメントアウトされていたので初期はオフ） ===== */
+let ac=null,sound=false;
+function tone(fn){if(!sound)return;try{ac=ac||new (window.AudioContext||window.webkitAudioContext)();if(ac.state==='suspended')ac.resume();fn(ac.currentTime);}catch(e){}}
+function poyon(v,p=1){tone(t=>{const o=ac.createOscillator(),g=ac.createGain();o.type='sine';o.frequency.setValueAtTime((320+v*20)*p,t);o.frequency.exponentialRampToValueAtTime(140*p,t+.18);o.frequency.exponentialRampToValueAtTime(220*p,t+.26);g.gain.setValueAtTime(Math.min(.3,.05+v*.022),t);g.gain.exponentialRampToValueAtTime(.001,t+.3);o.connect(g).connect(ac.destination);o.start(t);o.stop(t+.32);});}
+function chime(n){tone(t=>{[523,659,784,1047].slice(0,n).forEach((f,i)=>{const o=ac.createOscillator(),g=ac.createGain();o.type='triangle';o.frequency.value=f;g.gain.setValueAtTime(0,t+i*.06);g.gain.linearRampToValueAtTime(.12,t+i*.06+.01);g.gain.exponentialRampToValueAtTime(.001,t+i*.06+.3);o.connect(g).connect(ac.destination);o.start(t+i*.06);o.stop(t+i*.06+.35);});});}
+
+/* ===== 文字 ===== */
+function label(s,x,y,size,color,align='left',bg){ctx.font=`${size}px ${FONT}`;ctx.textAlign=align;ctx.textBaseline='top';
+  if(bg){const w=ctx.measureText(s).width;ctx.fillStyle=bg;ctx.fillRect(align==='left'?x-4:x-w/2-4,y-3,w+8,size+8);}
+  ctx.fillStyle=color;ctx.fillText(s,x,y);}
+const rgb=(r,g,b)=>`rgb(${r},${g},${b})`;
+function numRight(str,right,y,size,color,dx=0){label(str,right+dx,y,size,color,'right');}
+
+/* ===== ゲーム状態（gamescenebase.d） ===== */
+const S={total:0,best:0,strScore:'0',flush:0,cont:0,hits:0};
+function resetScore(){S.total=0;S.best=0;S.strScore='0';S.flush=0;S.cont=0;S.hits=0;}
+const SCORE_MAX=9999999999;
+function scoreCalc(bl){
+  if(!bl.hit)return;
+  S.hits++;
+  if(S.flush>0){S.flush=0;S.cont++;}else S.cont=0;
+  let sc=Math.trunc(bl.vx0*bl.w0*-100);
+  const special=sc<0;
+  if(sc<0)sc*=-5; // special bonus!
+  sc+=200;
+  S.flush+=sc;
+  for(let i=0;i<S.cont;i++){sc=Math.trunc(sc*1.05);if(sc>SCORE_MAX)break;}
+  if(sc>S.best)S.best=sc;
+  S.total=Math.min(SCORE_MAX,S.total+sc);
+  S.strScore=String(sc);
+  bl.hit=false;
+  chime(special?4:S.cont>0?3:2);
+  if(special)pops.push({t:'特別ボーナス！',life:90});
+  else if(S.cont>0)pops.push({t:'れんぞく '+S.cont+'！',life:70});
+}
+let pops=[];
+
+let scene=TITLE,t=0,sel=-1,angle=0,viewMode=0;
+const bl=new Ball();bl.init();
+let titleBalls=CH.map(()=>{const b=new Ball();b.init();return b;});
+
+/* --- 各シーンのデータ --- */
+let tmToggle=0;                         // SCENE1
+let rgNow=0,rgLimit=80,rgMsg=0;         // SCENE2
+let nowTime=0,limitTime=3000,afterglow=0,gameLevel=0; // SCENE3
+let enNow=0,enLimit=100,enMsg=1,drawRank=false,rank=0;  // SCENE4
+let expTime=0;                          // SCENE5
+const CHPT=[[0,450],[450,850],[850,1250],[1250,2000],[2000,3000],[3000,4000]];
+const chapter=n=>expTime>CHPT[n][0]&&expTime<CHPT[n][1];
+
+function applyChar(b,i){const c=CH[i];b.radius=c.r;b.kx=c.kx;b.ch=c;}
+function go(s){
+  scene=s;
+  if(s===TITLE){viewMode=0;}
+  if(s===PRACTICE_MODE){resetScore();angle=0;bl.init();bl.ch=CH[TAMAKO];tmToggle=0;viewMode=0;}
+  if(s===READY_GO){rgNow=0;rgLimit=80;rgMsg=0;bl.init();resetScore();applyChar(bl,sel<0?0:sel);}
+  if(s===GAME_MODE){angle=0;nowTime=0;limitTime=3000;afterglow=0;bl.init();resetScore();applyChar(bl,sel<0?0:sel);gameLevel=Math.max(0,sel);viewMode=0;}
+  if(s===ENDING){enNow=0;enLimit=100;enMsg=1;drawRank=false;rank=gameLevel;
+    for(const th of[10000,25000,40000,80000,100000,150000,250000])if(S.total>th)rank++;if(rank>7)rank=7;chime(4);}
+  if(s===EXPLANE){resetScore();expTime=0;angle=0;bl.init();bl.ky=1.0;bl.ch=CH[TAMAKO];viewMode=0;}
+  pops=[];
+}
+
+/* ===== 入力 ===== */
+const TM=['右ボタンでボールが弾むヨ！','左ボタンでボールで回転パワーを加えるのダ！','動かなくなっても左ボタンを連打すれば大丈夫！','天井にぶつかったらイタイっす(T-T)','壁が光っている間に、更にぶつけるのダ！！'];
+const EM=["玉兄弟は、スーパーボールを回転させたり弾ませたりして","右側の壁に勢いよくぶつけるゲームだよ。","左のボタンでボールを回転させて、右のボタンでジャンプ！","操作はこの２種類だけ！！","スーパーボールを回転させると、横方向に跳ねるようになるので","空中でボールを回転させるのダ！！","でも気をつけて！","ボールは左回り（時計回りと逆）にしか回転できないから、","ただ回転させていても『右側』の壁にはたどりつかない。","だから、左の壁に当てて跳ね返りを利用するんだ。","右の壁に当てるために、まず左の壁にぶつかるんだヨ！","それから右のボタンは、あまり必要ないんだ","だって、玉兄弟達は皆ぽよんぽよんよく跳ねるんだから。","もし、天井にぶつかって勢いが弱くなったりしたときは、","キミの右ボタンパワーで兄弟達に元気をあげてね！","ためしにマウスの右ボタンをクリックしてみて","なんとなくわかったかな？","最後に左ボタンをクリックして、回転させてみよう。","おつかれさまでした！","あとは実際に動かして、体で覚えるのだゾ！！（おしまい）"];
+const EMY=[0,25,50,75,0,25,50,75,100,0,25,50,75,0,25,75,25,50,50,75];
+const RANK=['玉虫！（Fランク）','玉ねぎ！（Eランク）','玉姫殿！（Dランク）','玉春日！（Cランク）','玉置宏！（Bランク）','玉の輿！（Aランク）','玉きんぐ！（Sランク）','玉の神（SSランク）'];
+
+/* タイトルのボタン（SCENE0.D の位置） */
+const BTN=[{id:PRACTICE_MODE,s:'れんしゅう',x:W/2-55,y:H-144},{id:READY_GO,s:'本番いくで！',x:W/2-66,y:H-110},{id:EXPLANE,s:'ゲームのせつめい',x:W/2-88,y:H-76}];
+function btnHit(b,x,y){ctx.font=`22px ${FONT}`;const w=ctx.measureText(b.s).width;return x>=b.x-6&&x<=b.x+w+6&&y>=b.y-4&&y<=b.y+30;}
+
+function rot(){if(scene===PRACTICE_MODE||scene===GAME_MODE)bl.Rot();else if(scene===EXPLANE&&chapter(4))bl.Rot();}
+function jump(){if(scene===PRACTICE_MODE||scene===GAME_MODE)bl.Jump();else if(scene===EXPLANE&&chapter(3))bl.Jump();}
+function space(){
+  if(scene===PRACTICE_MODE||scene===EXPLANE||(scene===ENDING&&drawRank))go(TITLE);
+}
+const toLocal=e=>{const r=cv.getBoundingClientRect();return[(e.clientX-r.left)/r.width*W,(e.clientY-r.top)/r.height*H];};
+cv.addEventListener('contextmenu',e=>e.preventDefault());
+cv.addEventListener('pointerdown',e=>{
+  e.preventDefault();
+  if(scene===TITLE){
+    const[x,y]=toLocal(e);
+    for(const b of BTN){if(b.id===READY_GO&&sel<0)continue;if(btnHit(b,x,y)){go(b.id);return;}}
+    if(x>500&&y>440){setClassic(!classic);return;}
+    // 玉のピッキング
+    let best=-1,bz=1e9;
+    titleBalls.forEach((b,i)=>{const p=titleBallPos(i);if(Math.hypot(x-p[0],y-p[1])<=p[3]&&p[2]<bz){bz=p[2];best=i;}});
+    if(best>=0){sel=best;poyon(4,[1,1.25,1.5][best]);}
+    return;
+  }
+  if(scene===ENDING){if(drawRank)go(TITLE);return;}
+  if(e.button===2)jump();else rot();
+});
+document.getElementById('bRot').onclick=rot;
+document.getElementById('bJmp').onclick=jump;
+document.getElementById('bCls').onclick=()=>setClassic(!classic);setClassic(classic);
+document.getElementById('bTitle').onclick=()=>{if(scene!==TITLE)go(TITLE);};
+const bS=document.getElementById('bSnd');bS.onclick=()=>{sound=!sound;bS.textContent='音：'+(sound?'オン':'オフ');if(sound)tone(()=>{});};
+addEventListener('keydown',e=>{
+  if(e.repeat)return;
+  if(e.target.tagName==='BUTTON'&&(e.key===' '||e.key==='Enter'))return;
+  const k=e.key.toLowerCase();
+  if(k===' '){e.preventDefault();space();}
+  else if(k==='escape')go(TITLE);
+  else if(k==='c')setClassic(!classic);
+  else if(k==='z')jump();       // readme：z キーがマウスの右ボタンと同じ
+  else if(k==='x')rot();
+  else if(k==='a'&&scene===EXPLANE)expTime+=200;
+  else if(scene===TITLE&&['1','2','3'].includes(k)){sel=+k-1;poyon(4);}
+  else if(scene===TITLE&&k==='enter'&&sel>=0)go(READY_GO);
+});
+
+/* ===== 進行 ===== */
+function step(){
+  t++;
+  if(scene===PRACTICE_MODE){
+    if(bl.y===bl.ymax)tmToggle=3;
+    if(bl.x===-bl.xmax)tmToggle=tmToggle===1?0:1;
+    if(bl.vy0<0.1)tmToggle=2;
+    if(S.flush>0)tmToggle=4;
+    angle=(angle+bl.radius*bl.w0)%360;
+    physics();scoreCalc(bl);
+  }else if(scene===READY_GO){
+    if(++rgNow>rgLimit){rgMsg++;rgNow=0;rgLimit=30;if(rgMsg<=1)poyon(3,1.5);}
+    if(rgMsg>1)go(GAME_MODE);
+  }else if(scene===GAME_MODE){
+    nowTime++;
+    if(limitTime-nowTime<0){if(++afterglow>50)go(ENDING);}
+    else{
+      bl.ymax=250+Math.cos(Math.floor(nowTime/20)%360/(Math.PI*2))*50;
+      physics();scoreCalc(bl);
+      angle=(angle+bl.radius*bl.w0)%360;
+    }
+  }else if(scene===ENDING){
+    if(++enNow>enLimit){++enMsg;if(enMsg>4){enMsg=4;if(!drawRank)chime(3);drawRank=true;}enNow=0;enLimit=100;}
+  }else if(scene===EXPLANE){
+    expTime++;
+    angle=(angle+bl.radius*bl.w0)%360;
+    physics();
+    if(chapter(0)){viewMode=0;bl.Rot(0.1);}
+    if(chapter(1)){viewMode=1;bl.Rot(0.1);}
+    if(chapter(2)){viewMode=1;bl.Rot(0.1);}
+    if(chapter(3)){viewMode=2;bl.vx0=0;bl.w0=0;bl.ky=0.70;angle=120;}
+    if(chapter(4)){viewMode=1;bl.vy0=9;bl.ky=1.0;}
+    if(chapter(5)){viewMode=0;bl.Rot(0.1);}
+    scoreCalc(bl);
+    if(expTime>4100)go(TITLE);
+  }
+  if(S.flush>0)S.flush-=10;
+  pops=pops.filter(p=>--p.life>0);
+}
+function physics(){const r=bl.calc();if(r.b>0)poyon(r.b,{tamako:1,tamao:1.25,tamajiro:1.5}[bl.ch.id]);}
+
+/* ===== 描画 ===== */
+function room(b,showLeft){
+  const c=VIEW[viewMode],X=b.xmax+b.radius,Z=b.xmax,Y0=-b.radius,Y1=b.ymax+b.radius;
+  ctx.fillStyle='#fff';ctx.fillRect(0,0,W,H);
+  quad(c,[[-X,Y0,-Z],[-X,Y0,Z],[X,Y0,Z],[X,Y0,-Z]],'rgba(128,128,230,.7)','rgba(80,80,190,.6)');   // 床 wall[0]
+  quad(c,[[-X,Y1,-Z],[-X,Y0,-Z],[X,Y0,-Z],[X,Y1,-Z]],'rgba(110,110,110,.3)','rgba(90,90,90,.35)'); // 奥 wall[1]
+  if(S.flush>0)quad(c,[[X,Y1,-Z],[X,Y0,-Z],[X,Y0,Z],[X,Y1,Z]],RAINBOW[t%7]);                      // 右 wall[2]
+  else quad(c,[[X,Y1,-Z],[X,Y0,-Z],[X,Y0,Z],[X,Y1,Z]],null,'rgba(120,120,120,.35)');
+  if(showLeft)quad(c,[[-X,Y1,-Z],[-X,Y0,-Z],[-X,Y0,Z],[-X,Y1,Z]],'rgba(128,128,230,.7)');            // 左 wall[4]
+  else quad(c,[[-X,Y1,-Z],[-X,Y0,-Z],[-X,Y0,Z],[-X,Y1,Z]],null,'rgba(120,120,120,.25)');
+}
+function ceiling(b){
+  const c=VIEW[viewMode],X=b.xmax+b.radius,Z=b.xmax,Y1=b.ymax+b.radius;
+  quad(c,[[-X,Y1,-Z],[-X,Y1,Z],[X,Y1,Z],[X,Y1,-Z]],b.y<b.ymax?'rgba(110,110,110,.3)':'rgba(128,128,230,.7)','rgba(90,90,90,.3)'); // wall[3]
+}
+function ballInRoom(b){
+  const c=VIEW[viewMode];
+  if(classic){drawClassic(c,[b.x,b.y,0],b.radius,mz(angle),(b.ch||CH[0]).m);return;}
+  const p=proj(c,[b.x,b.y,0]),R=b.radius/p[2]*c.F;
+  const s=proj(c,[b.x,-b.radius,0]),hh=Math.max(.3,1-b.y/450);
+  ctx.fillStyle=`rgba(40,40,120,${.25*hh})`;ctx.beginPath();ctx.ellipse(s[0],s[1],R*hh,R*.35*hh,0,0,7);ctx.fill();
+  drawTama(b.ch||CH[0],p[0],p[1],R,{ang:angle*Math.PI/180,sq:b.sq,flush:false,dizzy:Math.abs(b.w0)>1.2,happy:S.flush>0,t});
+}
+function drawScores(){
+  numRight(String(S.total),180,0,36,rgb(0,0,200));
+  if(S.flush>0){ctx.font=`20px ${FONT}`;const base=(10-String(S.total).length)*10+500;
+    [...S.strScore].forEach((ch,i)=>label(ch,base+i*10,350+t%(5+i),20,rgb(255,128,0)));}
+  for(const p of pops){ctx.globalAlpha=Math.min(1,p.life/20);label(p.t,W/2,150-(90-p.life)*.3,30,rgb(220,60,60),'center');ctx.globalAlpha=1;}
+}
+function titleBallPos(i){
+  const zoff=sel>=0?100:0,pos=[[0,-50,0],[0,25,-50],[0,25,50]][i];
+  const p=proj(TCAM,[-150+pos[0],30+pos[1],zoff+pos[2]]);return[p[0],p[1],p[2],CH[i].r/p[2]*TCAM.F];
+}
+function drawTitle(){
+  ctx.fillStyle='#fff';ctx.fillRect(0,0,W,H);
+  const ang=Math.cos(t*Math.PI/45)*30;
+  [0,1,2].map(i=>[i,titleBallPos(i)]).sort((a,b)=>b[1][2]-a[1][2]).forEach(([i,p])=>{
+    if(classic){const zoff=sel>=0?100:0,pos=[[0,-50,0],[0,25,-50],[0,25,50]][i];drawClassic(TCAM,[-150+pos[0],30+pos[1],zoff+pos[2]],CH[i].r,mx(ang),sel===i?FLUSH_M[t%3]:CH[i].m);}
+    else drawTama(CH[i],p[0],p[1],p[3],{ang:ang*Math.PI/180,sq:0,flush:sel===i,dizzy:false,happy:sel===i,t});
+  });
+  label('玉 兄 弟',W/2-160,30,80,rgb(0,0,128));
+  for(const b of BTN){
+    if(b.id===READY_GO&&sel<0){label('使いたい玉をクリックしてチョ',W/2-154,H-110,22,rgb(64,64,0));continue;}
+    label(b.s,b.x,b.y,22,rgb(64,64,0),'left','#fff');
+    ctx.font=`22px ${FONT}`;const w=ctx.measureText(b.s).width;ctx.strokeStyle='rgba(64,64,0,.35)';ctx.lineWidth=1;ctx.strokeRect(b.x-4,b.y-3,w+8,30);
+  }
+  label('Programmed by Ozy in 2004',W/2-88,450,14,rgb(64,64,128));
+  label((classic?'■':'□')+' クラシック（C）',630,452,15,classic?rgb(0,0,160):rgb(120,120,150),'right');
+  if(sel>=0){ctx.fillStyle='rgb(0,254,254)';ctx.fillRect(380,150,220,150);
+    CH[sel].prof.forEach((s,k)=>label(s,420,185+k*32,16,rgb(32,32,128)));}
+}
+function draw(){
+  ctx.setTransform(cv.width/W,0,0,cv.height/H,0,0);
+  ctx.textBaseline='top';
+  if(scene===TITLE){drawTitle();return;}
+  if(scene===READY_GO){room(bl,false);ceiling(bl);
+    if(rgMsg===0)label('Ready!',W/2-90,H/2-30,60,rgb(64,64,0));else label('Go!!',W/2-60,H/2-30,60,rgb(64,64,0));drawScores();return;}
+  if(scene===ENDING){
+    viewMode=0;room(bl,false);ceiling(bl);
+    ctx.fillStyle='rgba(255,255,255,.55)';ctx.fillRect(0,0,W,H);
+    const msgs=['総とくてん','最高の一撃','壁に当てた回数','あんたは'],ys=[50,100,150,250];
+    numRight(String(S.total),580,50,40,rgb(64,64,0));
+    if(enMsg>1)numRight(String(S.best),580,100,40,rgb(64,64,0));
+    if(enMsg>2)numRight(String(S.hits),580,150,40,rgb(64,64,0));
+    for(let i=0;i<enMsg;i++)label(msgs[i],50,ys[i],40,rgb(64,64,0));
+    if(drawRank){label(RANK[rank],150,300,40,rgb(200,40,40));label('Spaceキーでタイトル画面',200,420,24,rgb(64,64,128));
+      const c=CH[gameLevel];if(!classic)drawTama(c,560,330,34,{ang:Math.sin(t*.08)*.3,sq:0,flush:rank>=6,dizzy:false,happy:true,t});}
+    return;
+  }
+  room(bl,scene===EXPLANE&&chapter(2));
+  ballInRoom(bl);
+  ceiling(bl);
+  if(scene===PRACTICE_MODE){drawScores();label(TM[tmToggle],50,445,24,rgb(64,64,0));label('Spaceキーでタイトルにもどれるよ！',350,400,16,rgb(64,64,128));}
+  if(scene===GAME_MODE){drawScores();label('のこりじかん',400,450,24,rgb(64,64,128));numRight(String(Math.max(0,limitTime-nowTime)),600,450,24,rgb(64,64,64));}
+  if(scene===EXPLANE){
+    let lo=-1,hi=-1;[[0,4],[4,9],[9,13],[13,16],[16,18],[18,20]].forEach((r,n)=>{if(chapter(n)){lo=r[0];hi=r[1];}});
+    if(lo>=0){ctx.fillStyle='rgba(255,255,255,.75)';ctx.fillRect(40,338,580,135);for(let i=lo;i<hi;i++)label(EM[i],50,345+EMY[i],20,rgb(64,64,0));}
+    label('Spaceキーでタイトルにもどれるよ！',50,10,16,rgb(64,64,128));
+    label('A キーで先へ',590,10,14,rgb(120,120,160),'right');
+  }
+}
+let last=performance.now(),acc=0;
+function loop(now){acc+=Math.min(100,now-last);last=now;while(acc>=1000/60){step();acc-=1000/60;}draw();requestAnimationFrame(loop);}
+requestAnimationFrame(loop);
+}
+</script>
+</body>
+</html>
