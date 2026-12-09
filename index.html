@@ -213,6 +213,14 @@ function setClassic(v){classic=v;try{localStorage.setItem('tama-classic',v?'1':'
 let ac=null,sound=false;
 function tone(fn){if(!sound)return;try{ac=ac||new (window.AudioContext||window.webkitAudioContext)();if(ac.state==='suspended')ac.resume();fn(ac.currentTime);}catch(e){}}
 function poyon(v,p=1){tone(t=>{const o=ac.createOscillator(),g=ac.createGain();o.type='sine';o.frequency.setValueAtTime((320+v*20)*p,t);o.frequency.exponentialRampToValueAtTime(140*p,t+.18);o.frequency.exponentialRampToValueAtTime(220*p,t+.26);g.gain.setValueAtTime(Math.min(.3,.05+v*.022),t);g.gain.exponentialRampToValueAtTime(.001,t+.3);o.connect(g).connect(ac.destination);o.start(t);o.stop(t+.32);});}
+// 結果画面の「ちゃりん」：金属っぽい倍音を2回、すばやく鳴らす
+function charin(big){tone(t=>{
+  const hits=big?[[0,1568],[.07,2093],[.16,2637]]:[[0,1976],[.07,2637]];
+  for(const[d,f]of hits)for(const[r,a]of[[1,.16],[2.76,.06],[5.4,.03]]){
+    const o=ac.createOscillator(),g=ac.createGain();o.type='sine';o.frequency.value=f*r;
+    g.gain.setValueAtTime(0,t+d);g.gain.linearRampToValueAtTime(a,t+d+.004);g.gain.exponentialRampToValueAtTime(.0005,t+d+(big?.7:.45)/r**.3);
+    o.connect(g).connect(ac.destination);o.start(t+d);o.stop(t+d+.8);}
+});}
 function chime(n){tone(t=>{[523,659,784,1047].slice(0,n).forEach((f,i)=>{const o=ac.createOscillator(),g=ac.createGain();o.type='triangle';o.frequency.value=f;g.gain.setValueAtTime(0,t+i*.06);g.gain.linearRampToValueAtTime(.12,t+i*.06+.01);g.gain.exponentialRampToValueAtTime(.001,t+i*.06+.3);o.connect(g).connect(ac.destination);o.start(t+i*.06);o.stop(t+i*.06+.35);});});}
 
 /* ===== 文字 ===== */
@@ -268,7 +276,7 @@ function go(s){
   if(s===READY_GO){rgNow=0;rgLimit=80;rgMsg=0;bl.init();resetScore();applyChar(bl,sel<0?0:sel);}
   if(s===GAME_MODE){angle=0;nowTime=0;limitTime=3000;afterglow=0;bl.init();resetScore();applyChar(bl,sel<0?0:sel);gameLevel=Math.max(0,sel);viewMode=0;}
   if(s===ENDING){enNow=0;enLimit=100;enMsg=1;drawRank=false;rank=gameLevel;
-    for(const th of[10000,25000,40000,80000,100000,150000,250000])if(S.total>th)rank++;if(rank>7)rank=7;chime(4);}
+    for(const th of[10000,25000,40000,80000,100000,150000,250000])if(S.total>th)rank++;if(rank>7)rank=7;charin();}
   if(s===EXPLANE){resetScore();expTime=0;angle=0;bl.init();bl.ky=1.0;bl.ch=CH[TAMAKO];viewMode=0;}
   pops=[];
 }
@@ -360,7 +368,7 @@ function step(){
       angle=(angle+bl.radius*bl.w0)%360;
     }
   }else if(scene===ENDING){
-    if(++enNow>enLimit){++enMsg;if(enMsg>4){enMsg=4;if(!drawRank)chime(3);drawRank=true;}enNow=0;enLimit=100;}
+    if(++enNow>enLimit){++enMsg;if(enMsg>4){enMsg=4;if(!drawRank)charin(true);drawRank=true;}else charin();enNow=0;enLimit=100;}
   }else if(scene===EXPLANE){
     expTime++;
     angle=(angle+bl.radius*bl.w0)%360;
