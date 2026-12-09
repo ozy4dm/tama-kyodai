@@ -63,6 +63,12 @@ dialog{max-width:min(560px,92vw);border:0;border-radius:16px;padding:20px 24px;b
 dialog::backdrop{background:#0008}
 dialog h2{margin:0 0 8px;font-weight:400}dialog ul{padding-left:1.2em}dialog li{margin:6px 0}dialog b{font-weight:400;color:var(--red)}
 dialog .close{font:inherit;border:0;border-radius:12px;background:var(--case2);color:#ece6da;min-height:44px;padding:0 20px;cursor:pointer}
+.share{position:absolute;left:0;right:0;bottom:3%;display:flex;justify-content:center;gap:2%;flex-wrap:wrap}
+.share[hidden]{display:none}
+.sh{font:inherit;font-size:clamp(13px,2.6vw,18px);border:0;border-radius:999px;padding:.45em 1.1em;cursor:pointer;text-decoration:none;background:#1d2230;color:#fff;box-shadow:0 3px 0 #0005;touch-action:manipulation}
+#shB{background:#1185fe}
+#shNative,#shCopy{background:#f2b632;color:#1d2230}
+.sh:focus-visible{outline:3px solid #e5604f;outline-offset:2px}
 kbd{font:13px ui-monospace,monospace;background:var(--case2);color:#ece6da;padding:1px 6px;border-radius:5px}
 </style>
 </head>
@@ -71,7 +77,13 @@ kbd{font:13px ui-monospace,monospace;background:var(--case2);color:#ece6da;paddi
 <header class="top"><h1>玉兄弟 <small style="font-size:.45em">ver.0.3 ブラウザ版</small></h1><a class="gh" href="https://github.com/ozy4dm/tama-kyodai">GitHub で詳しく見る</a></header>
 <p class="sub" hidden>玉を壁にぶち当てるゲー。当たる瞬間はたくさん回転してる方が得点高いヨ！</p>
 <div class="case">
-  <div class="screen"><canvas id="cv" width="640" height="480" aria-label="ゲーム画面"></canvas></div>
+  <div class="screen"><canvas id="cv" width="640" height="480" aria-label="ゲーム画面"></canvas>
+    <div class="share" id="share" hidden>
+      <a id="shX" class="sh" target="_blank" rel="noopener">X でシェア</a>
+      <a id="shB" class="sh" target="_blank" rel="noopener">Bluesky でシェア</a>
+      <button id="shNative" class="sh" hidden>共有…</button>
+      <button id="shCopy" class="sh">文章をコピー</button>
+    </div></div>
   <div class="pad">
     <button class="rot" id="bRot">くるっ<small>回転（左クリック / X）</small></button>
     <button class="jmp" id="bJmp">ぴょん<small>ジャンプ（右クリック / Z）</small></button>
@@ -569,7 +581,7 @@ function draw(){
     if(enMsg>1)numRight(String(S.best),580,100,40,rgb(64,64,0));
     if(enMsg>2)numRight(String(S.hits),580,150,40,rgb(64,64,0));
     for(let i=0;i<enMsg;i++)label(msgs[i],50,ys[i],40,rgb(64,64,0));
-    if(drawRank){if(classic)label(RANK[rank],150,300,40,rgb(200,40,40));else{const[nm,rb]=RANK_NEW[rank];label(nm+'！（'+RANK_L[rank]+'ランク）',150,300,40,rgb(200,40,40));if(rb){ctx.font=`40px ${FONT}`;const w=ctx.measureText(nm).width;label(rb,150+w/2,282,15,rgb(200,40,40),'center');}}label('（'+PHYS_NAME[bl.mode]+'モード）',150,350,18,rgb(64,64,128));label(touchMode?'タップでタイトル画面':'Spaceキーでタイトル画面',200,420,24,rgb(64,64,128));
+    if(drawRank){if(classic)label(RANK[rank],150,300,40,rgb(200,40,40));else{const[nm,rb]=RANK_NEW[rank];label(nm+'！（'+RANK_L[rank]+'ランク）',150,300,40,rgb(200,40,40));if(rb){ctx.font=`40px ${FONT}`;const w=ctx.measureText(nm).width;label(rb,150+w/2,282,15,rgb(200,40,40),'center');}}label('（'+PHYS_NAME[bl.mode]+'モード）',150,350,18,rgb(64,64,128));label(touchMode?'ゲーム画面をタップでタイトルへ':'Spaceキーでタイトル画面',200,385,22,rgb(64,64,128));
       const c=CH[gameLevel];if(!classic)drawTama(c,560,330,34,{ang:Math.sin(t*.08)*.3,sq:0,flush:rank>=6,dizzy:false,happy:true,t});}
     return;
   }
@@ -590,8 +602,33 @@ function draw(){
     if(!touchMode)label('A キーで先へ',590,10,14,rgb(120,120,160),'right');
   }
 }
+/* ===== 結果のシェア（文字だけ） ===== */
+const SHARE_URL='https://ozy4dm.github.io/tama-kyodai/';
+const shBox=document.getElementById('share'),shX=document.getElementById('shX'),shB=document.getElementById('shB'),shN=document.getElementById('shNative'),shC=document.getElementById('shCopy');
+let shareShown=false;
+function rankName(){return classic?RANK[rank].replace(/！?（.*$/,''):RANK_NEW[rank][0];}
+function shareText(){
+  return `玉兄弟で${CH[gameLevel].name}が ${S.total.toLocaleString('ja-JP')}点！ランクは「${rankName()}」（${RANK_L[rank]}ランク）でした。最高の一撃 ${S.best}点、壁に当てた回数 ${S.hits}回（${PHYS_NAME[bl.mode]}モード）`;
+}
+function updateShare(){
+  const want=scene===ENDING&&drawRank;
+  if(want===shareShown)return;shareShown=want;shBox.hidden=!want;
+  if(want){
+    const text=shareText();
+    shX.href='https://x.com/intent/post?text='+encodeURIComponent(text)+'&url='+encodeURIComponent(SHARE_URL)+'&hashtags='+encodeURIComponent('玉兄弟');
+    // Bluesky：本文・ハッシュタグ・URL をまとめて入れる（300文字以内に収まる長さ）
+    shB.href='https://bsky.app/intent/compose?text='+encodeURIComponent(text+' #玉兄弟\n'+SHARE_URL);
+    // 共有機能があるスマホでは「共有…」だけ出す（コピーも共有メニューからできるので）
+    shN.hidden=!navigator.share;shC.hidden=!!navigator.share;shC.textContent='文章をコピー';
+  }
+}
+shN.onclick=async()=>{try{await navigator.share({title:'玉兄弟',text:shareText()+' #玉兄弟',url:SHARE_URL});}catch(e){}};
+shC.onclick=async()=>{const t=shareText()+' #玉兄弟 '+SHARE_URL;
+  try{await navigator.clipboard.writeText(t);shC.textContent='コピーしました';}
+  catch(e){const ta=document.createElement('textarea');ta.value=t;document.body.appendChild(ta);ta.select();try{document.execCommand('copy');shC.textContent='コピーしました';}catch(e2){shC.textContent='コピーできませんでした';}ta.remove();}};
+for(const el of[shX,shB,shN,shC])el.addEventListener('pointerdown',e=>e.stopPropagation());
 let last=performance.now(),acc=0;
-function loop(now){acc+=Math.min(100,now-last);last=now;while(acc>=1000/60){step();acc-=1000/60;}draw();requestAnimationFrame(loop);}
+function loop(now){acc+=Math.min(100,now-last);last=now;while(acc>=1000/60){step();acc-=1000/60;}draw();updateShare();requestAnimationFrame(loop);}
 requestAnimationFrame(loop);
 }
 </script>
