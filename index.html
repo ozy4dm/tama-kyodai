@@ -2,7 +2,7 @@
 <html lang="ja">
 <head>
 <meta charset="utf-8">
-<meta name="viewport" content="width=device-width, initial-scale=1">
+<meta name="viewport" content="width=device-width, initial-scale=1, maximum-scale=1, user-scalable=no, viewport-fit=cover">
 <title>玉兄弟</title>
 <meta name="claude:search" content="玉兄弟は、スーパーボールを回転させたり弾ませたりして右の壁に何度もぶつけ、制限時間内の得点とランクを競うブラウザゲームです。玉子・玉男・玉次郎の3きょうだいから1つを選び、左クリックで左回りに回転、右クリックでジャンプさせます。白い部屋を斜め上から見下ろす視点で、顔のついた丸いボール、またはクラシックモードでは元のローポリ球がぽよんぽよん弾む、2004年の自作ゲームの移植版です。">
 <style>
@@ -17,13 +17,15 @@ LAYOUT: 小さな見出し、4:3の画面、その下に2つの大きなボタ�
 :root{color-scheme:light dark;--bg:light-dark(#e9e3d6,#10151f);--ink:light-dark(#1d2230,#ece6da);--case:light-dark(#22304a,#1b2436);--case2:light-dark(#2d3d5c,#243049);--acc:#f2b632;--red:#e5604f;--muted:light-dark(#5b6274,#9aa3b5)}
 :root[data-theme=light]{color-scheme:light}:root[data-theme=dark]{color-scheme:dark}
 *{box-sizing:border-box;min-width:0}
-body{margin:0;background:var(--bg);color:var(--ink);font:16px/1.6 "Mikachan","Hiragino Maru Gothic ProN",system-ui,sans-serif;overflow-x:clip}
+html{touch-action:manipulation;-webkit-text-size-adjust:100%}
+body{margin:0;padding:env(safe-area-inset-top) env(safe-area-inset-right) env(safe-area-inset-bottom) env(safe-area-inset-left);-webkit-tap-highlight-color:transparent;background:var(--bg);color:var(--ink);font:16px/1.6 "Mikachan","Hiragino Maru Gothic ProN",system-ui,sans-serif;overflow-x:clip}
 main{max-width:900px;margin:0 auto;padding:clamp(14px,3vw,32px) max(3vw,10px) 40px}
 h1{font-size:clamp(30px,5vw,44px);line-height:1.05;margin:0 0 4px;font-weight:400}
 .sub{margin:0 0 16px;color:var(--muted);font-size:16px}
 .case{background:var(--case);border-radius:22px;padding:clamp(10px,2vw,18px);box-shadow:0 18px 40px -18px #0008,inset 0 1px 0 #ffffff22}
-.screen{position:relative;aspect-ratio:4/3;border-radius:10px;overflow:hidden;background:#fff;box-shadow:inset 0 0 0 3px #0003}
-canvas{position:absolute;inset:0;width:100%;height:100%;display:block;touch-action:none;cursor:pointer}
+.screen{position:relative;aspect-ratio:4/3;width:min(100%,calc((100svh - var(--chrome,0px))*4/3));margin:0 auto;border-radius:10px;overflow:hidden;background:#fff;box-shadow:inset 0 0 0 3px #0003}
+canvas{position:absolute;inset:0;width:100%;height:100%;display:block;touch-action:none;cursor:pointer;-webkit-user-select:none;user-select:none;-webkit-touch-callout:none}
+button{touch-action:manipulation}
 .pad{display:grid;grid-template-columns:1fr 1fr;gap:12px;margin-top:14px}
 .pad button,.bar button{font:inherit;border:0;border-radius:14px;cursor:pointer;color:#1d2230;min-height:56px;font-size:20px;transition:transform .06s}
 .pad button:active,.bar button:active{transform:translateY(2px)}
@@ -35,6 +37,23 @@ canvas{position:absolute;inset:0;width:100%;height:100%;display:block;touch-acti
 button:focus-visible{outline:3px solid var(--acc);outline-offset:2px}
 .notes{margin-top:22px;font-size:16px;color:var(--muted);max-width:68ch}
 .notes b{color:var(--ink);font-weight:400}
+/* スマホ：画面タップで操作するのでボタンを隠し、余白を詰める */
+@media (pointer:coarse){
+  .pad{display:none}
+  main{padding:8px 6px 24px}
+  .case{padding:6px;border-radius:14px}
+  h1{font-size:26px}.sub{font-size:14px;margin-bottom:8px}
+  .bar{margin-top:8px}.bar button{min-height:40px;font-size:15px;padding:0 12px}
+  kbd{display:none}
+}
+/* 横向きのスマホ：見出しを隠して画面を高さいっぱいに */
+@media (pointer:coarse) and (orientation:landscape) and (max-height:560px){
+  main{max-width:none;padding:4px}
+  h1,.sub{display:none}
+  .case{display:flex;gap:6px;width:fit-content;margin:0 auto}
+  .screen{flex:none;width:calc((100svh - 20px)*4/3)}
+  .bar{flex-direction:column;margin:0;width:150px}
+}
 kbd{font:13px ui-monospace,monospace;background:var(--case2);color:#ece6da;padding:1px 6px;border-radius:5px}
 </style>
 </head>
@@ -56,6 +75,7 @@ kbd{font:13px ui-monospace,monospace;background:var(--case2);color:#ece6da;paddi
 </div>
 <div class="notes">
   <p><b>あそびかた：</b>タイトルで使いたい玉をクリックしてから「本番いくで！」。のこりじかん（3000フレーム、約50秒）のあいだに右の壁へいっぱいぶつけます。壁が虹色に光っている間にまたぶつけると連続ボーナス。逆回転（時計回り）のまま当てると5倍の特別ボーナスです。天井はゆっくり上下します。</p>
+  <p><b>スマホ：</b>マウスと同じく、画面の左半分をタップすると回転、右半分をタップするとジャンプです。</p>
   <p><b>玉：</b>玉子（半径35・初心者向け）、玉男（半径25・中級者向け）、玉次郎（半径20・よく跳ね返る・上級者向け）。結果のランクは上級の玉ほど上乗せされます。</p>
   <p>2004年のD言語版のソース（MAIN.D、SCENE0〜5、BALL.D、gamescenebase.d）の数値と処理をそのまま移しています。文字は同梱のみかちゃんフォントです。変えたのは、玉の見た目（顔つき）と、ジャンプ時に玉が瞬間移動しないようにした放物線の起点、それに効果音（元はコメントアウト、初期はオフ）です。「クラシック」をオンにすると、玉が元の6×6ポリゴンの球と黒い目の見た目に戻ります。</p>
 </div>
@@ -226,7 +246,7 @@ function scoreCalc(bl){
 }
 let pops=[];
 
-let scene=TITLE,t=0,sel=-1,angle=0,viewMode=0;
+let hintT=0,scene=TITLE,t=0,sel=-1,angle=0,viewMode=0;
 const bl=new Ball();bl.init();
 let titleBalls=CH.map(()=>{const b=new Ball();b.init();return b;});
 
@@ -243,6 +263,7 @@ function applyChar(b,i){const c=CH[i];b.radius=c.r;b.kx=c.kx;b.ch=c;}
 function go(s){
   scene=s;
   if(s===TITLE){viewMode=0;}
+  if((s===PRACTICE_MODE||s===EXPLANE)&&touchMode&&hintShown<3){hintT=200;hintShown++;try{localStorage.setItem('tama-touch-hint',hintShown)}catch(e){}}
   if(s===PRACTICE_MODE){resetScore();angle=0;bl.init();bl.ch=CH[TAMAKO];tmToggle=0;viewMode=0;}
   if(s===READY_GO){rgNow=0;rgLimit=80;rgMsg=0;bl.init();resetScore();applyChar(bl,sel<0?0:sel);}
   if(s===GAME_MODE){angle=0;nowTime=0;limitTime=3000;afterglow=0;bl.init();resetScore();applyChar(bl,sel<0?0:sel);gameLevel=Math.max(0,sel);viewMode=0;}
@@ -269,6 +290,13 @@ function space(){
 }
 const toLocal=e=>{const r=cv.getBoundingClientRect();return[(e.clientX-r.left)/r.width*W,(e.clientY-r.top)/r.height*H];};
 cv.addEventListener('contextmenu',e=>e.preventDefault());
+let touchMode=matchMedia('(pointer:coarse)').matches,tapFx=[],hintShown=0;
+try{hintShown=+localStorage.getItem('tama-touch-hint')||0}catch(e){}
+// iOS Safari のピンチ・ダブルタップ拡大を止める
+for(const ev of['gesturestart','gesturechange','gestureend'])document.addEventListener(ev,e=>e.preventDefault(),{passive:false});
+let lastTouch=0;document.addEventListener('touchend',e=>{const n=Date.now();if(n-lastTouch<350&&e.target===cv)e.preventDefault();lastTouch=n;},{passive:false});
+cv.addEventListener('touchstart',e=>{if(e.touches.length>1)e.preventDefault();},{passive:false});
+cv.addEventListener('dblclick',e=>e.preventDefault());
 cv.addEventListener('pointerdown',e=>{
   e.preventDefault();
   if(scene===TITLE){
@@ -282,6 +310,13 @@ cv.addEventListener('pointerdown',e=>{
     return;
   }
   if(scene===ENDING){if(drawRank)go(TITLE);return;}
+  if(e.pointerType==='touch'||e.pointerType==='pen'){
+    touchMode=true;
+    const[x]=toLocal(e);
+    if(x<W/2)rot();else jump();   // マウスと同じ：左半分＝回転　右半分＝ジャンプ
+    tapFx.push({x:x<W/2?0:1,life:12});
+    return;
+  }
   if(e.button===2)jump();else rot();
 });
 document.getElementById('bRot').onclick=rot;
@@ -341,6 +376,7 @@ function step(){
   }
   if(S.flush>0)S.flush-=10;
   pops=pops.filter(p=>--p.life>0);
+  tapFx=tapFx.filter(f=>--f.life>0);if(hintT>0)hintT--;
 }
 function physics(){const r=bl.calc();if(r.b>0)poyon(r.b,{tamako:1,tamao:1.25,tamajiro:1.5}[bl.ch.id]);}
 
@@ -395,12 +431,25 @@ function drawTitle(){
   if(sel>=0){ctx.fillStyle='rgb(0,254,254)';ctx.fillRect(380,150,220,150);
     CH[sel].prof.forEach((s,k)=>label(s,420,185+k*32,16,rgb(32,32,128)));}
 }
+function touchGuide(alpha,showText){
+  if(!touchMode)return;
+  ctx.save();ctx.globalAlpha=alpha;
+  ctx.fillStyle='rgba(229,96,79,.18)';ctx.fillRect(0,0,W/2,H);
+  ctx.fillStyle='rgba(242,182,50,.18)';ctx.fillRect(W/2,0,W/2,H);
+  ctx.strokeStyle='rgba(64,64,128,.5)';ctx.setLineDash([8,8]);ctx.lineWidth=2;ctx.beginPath();ctx.moveTo(W/2,0);ctx.lineTo(W/2,H);ctx.stroke();ctx.setLineDash([]);
+  if(showText){const y=scene===READY_GO?H/2+40:150;label('ここをタップで',W/4,y,22,rgb(64,64,0),'center');label('回転',W/4,y+30,36,rgb(200,60,50),'center');
+    label('ここをタップで',W*3/4,y,22,rgb(64,64,0),'center');label('ジャンプ',W*3/4,y+30,36,rgb(160,110,0),'center');}
+  ctx.restore();
+}
+function tapEffects(){
+  for(const f of tapFx){ctx.fillStyle=f.x?`rgba(242,182,50,${f.life/30})`:`rgba(229,96,79,${f.life/40})`;ctx.fillRect(f.x*W/2,0,W/2,H);}
+}
 function draw(){
   ctx.setTransform(cv.width/W,0,0,cv.height/H,0,0);
   ctx.textBaseline='top';
   if(scene===TITLE){drawTitle();return;}
   if(scene===READY_GO){room(bl,false);ceiling(bl);
-    if(rgMsg===0)label('Ready!',W/2-90,H/2-30,60,rgb(64,64,0));else label('Go!!',W/2-60,H/2-30,60,rgb(64,64,0));drawScores();return;}
+    touchGuide(1,true);if(rgMsg===0)label('Ready!',W/2-90,H/2-30,60,rgb(64,64,0));else label('Go!!',W/2-60,H/2-30,60,rgb(64,64,0));drawScores();return;}
   if(scene===ENDING){
     viewMode=0;room(bl,false);ceiling(bl);
     ctx.fillStyle='rgba(255,255,255,.55)';ctx.fillRect(0,0,W,H);
@@ -409,20 +458,25 @@ function draw(){
     if(enMsg>1)numRight(String(S.best),580,100,40,rgb(64,64,0));
     if(enMsg>2)numRight(String(S.hits),580,150,40,rgb(64,64,0));
     for(let i=0;i<enMsg;i++)label(msgs[i],50,ys[i],40,rgb(64,64,0));
-    if(drawRank){label(RANK[rank],150,300,40,rgb(200,40,40));label('Spaceキーでタイトル画面',200,420,24,rgb(64,64,128));
+    if(drawRank){label(RANK[rank],150,300,40,rgb(200,40,40));label(touchMode?'タップでタイトル画面':'Spaceキーでタイトル画面',200,420,24,rgb(64,64,128));
       const c=CH[gameLevel];if(!classic)drawTama(c,560,330,34,{ang:Math.sin(t*.08)*.3,sq:0,flush:rank>=6,dizzy:false,happy:true,t});}
     return;
   }
   room(bl,scene===EXPLANE&&chapter(2));
   ballInRoom(bl);
   ceiling(bl);
-  if(scene===PRACTICE_MODE){drawScores();label(TM[tmToggle],50,445,24,rgb(64,64,0));label('Spaceキーでタイトルにもどれるよ！',350,400,16,rgb(64,64,128));}
+  tapEffects();
+  if((scene===PRACTICE_MODE||scene===EXPLANE)&&hintT>0)touchGuide(Math.min(1,hintT/40),true);
+  if(scene===PRACTICE_MODE){drawScores();label(TM[tmToggle],50,445,24,rgb(64,64,0));label(touchMode?'「タイトルへ」ボタンでもどれるよ！':'Spaceキーでタイトルにもどれるよ！',350,400,16,rgb(64,64,128));}
   if(scene===GAME_MODE){drawScores();label('のこりじかん',400,450,24,rgb(64,64,128));numRight(String(Math.max(0,limitTime-nowTime)),600,450,24,rgb(64,64,64));}
   if(scene===EXPLANE){
     let lo=-1,hi=-1;[[0,4],[4,9],[9,13],[13,16],[16,18],[18,20]].forEach((r,n)=>{if(chapter(n)){lo=r[0];hi=r[1];}});
-    if(lo>=0){ctx.fillStyle='rgba(255,255,255,.75)';ctx.fillRect(40,338,580,135);for(let i=lo;i<hi;i++)label(EM[i],50,345+EMY[i],20,rgb(64,64,0));}
-    label('Spaceキーでタイトルにもどれるよ！',50,10,16,rgb(64,64,128));
-    label('A キーで先へ',590,10,14,rgb(120,120,160),'right');
+    if(lo>=0){ctx.fillStyle='rgba(255,255,255,.75)';ctx.fillRect(40,338,580,135);for(let i=lo;i<hi;i++)label(EM[i],50,345+EMY[i],20,rgb(64,64,0));
+      if(touchMode&&chapter(0))label('（スマホは 画面の左側タップで回転、右側タップでジャンプ）',50,445,18,rgb(160,110,0));
+      if(touchMode&&chapter(3))label('（スマホは画面の右側をタップ）',50,395,18,rgb(160,110,0));
+      if(touchMode&&chapter(4))label('（スマホは画面の左側をタップ）',50,445,18,rgb(200,60,50));}
+    label(touchMode?'「タイトルへ」ボタンでもどれるよ！':'Spaceキーでタイトルにもどれるよ！',50,10,16,rgb(64,64,128));
+    if(!touchMode)label('A キーで先へ',590,10,14,rgb(120,120,160),'right');
   }
 }
 let last=performance.now(),acc=0;
